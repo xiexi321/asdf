@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>奶蛙圣诞树 · 精简版</title>
+<style>
+  body { margin: 0; overflow: hidden; background: #0a0f1a; font-family: sans-serif; }
+  #info {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    color: rgba(255,255,255,0.5); font-size: 13px; pointer-events: none;
+    text-shadow: 0 1px 4px #000; white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div id="info">拖拽旋转 · 滚轮缩放 · 共 64 只奶蛙挂件</div>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---------- 基础场景 ----------
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0f1a);
+scene.fog = new THREE.Fog(0x0a0f1a, 8, 22);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(4, 3.5, 7);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.6, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 3;
+controls.maxDistance = 16;
+controls.maxPolarAngle = Math.PI * 0.85;
+
+// ---------- 灯光 ----------
+scene.add(new THREE.AmbientLight(0x8899bb, 0.6));
+
+const keyLight = new THREE.DirectionalLight(0xffeedd, 1.6);
+keyLight.position.set(5, 9, 6);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.camera.near = 0.5;
+keyLight.shadow.camera.far = 25;
+keyLight.shadow.camera.left = -6;
+keyLight.shadow.camera.right = 6;
+keyLight.shadow.camera.top = 8;
+keyLight.shadow.camera.bottom = -2;
+scene.add(keyLight);
+
+const rimLight = new THREE.PointLight(0x88ccff, 12, 12);
+rimLight.position.set(-3, 2.5, -3);
+scene.add(rimLight);
+
+const warmLight = new THREE.PointLight(0xffaa66, 8, 10);
+warmLight.position.set(2.5, 0.8, 3);
+scene.add(warmLight);
+
+// ---------- 地面 ----------
+const floorMat = new THREE.MeshStandardMaterial({ color: 0x1a2332, roughness: 0.9, metalness: 0.1 });
+const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64), floorMat);
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -0.01;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// ---------- 圣诞树主体（圆锥叠加） ----------
+const treeGroup = new THREE.Group();
+scene.add(treeGroup);
+
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3e2b, roughness: 0.85 });
+const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 1.1, 12), trunkMat);
+trunk.position.y = 0.55;
+trunk.castShadow = true;
+trunk.receiveShadow = true;
+treeGroup.add(trunk);
+
+const leafMat = new THREE.MeshStandardMaterial({ color: 0x1f6b4a, roughness: 0.75, metalness: 0.05 });
+const layers = [
+  { y: 1.15, r: 1.05, h: 1.0 },
+  { y: 1.85, r: 0.82, h: 0.9 },
+  { y: 2.45, r: 0.58, h: 0.8 },
+  { y: 2.95, r: 0.34, h: 0.7 },
+  { y: 3.35, r: 0.16, h: 0.5 }
+];
+layers.forEach(l => {
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(l.r, l.h, 20), leafMat);
+  cone.position.y = l.y;
+  cone.castShadow = true;
+  cone.receiveShadow = true;
+  treeGroup.add(cone);
+});
+
+// 树顶星星
+const starMat = new THREE.MeshStandardMaterial({ color: 0xffd966, emissive: 0xffaa33, emissiveIntensity: 1.2, roughness: 0.3 });
+const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), starMat);
+star.position.y = 3.8;
+star.castShadow = true;
+treeGroup.add(star);
+
+// ---------- 奶蛙挂件 ----------
+// 用简化的“青蛙脸”组合体：球体身体 + 眼睛 + 腮红
+function createFrog() {
+  const g = new THREE.Group();
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0x9ad86e, roughness: 0.6, metalness: 0.05 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 16), skinMat);
+  body.scale.set(1, 0.92, 0.95);
+  body.castShadow = true;
+  g.add(body);
+
+  const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+  const pupilMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.4 });
+  const cheekMat = new THREE.MeshStandardMaterial({ color: 0xff8fa3, roughness: 0.8 });
+
+  const eyePositions = [
+    { x: -0.055, y: 0.075, z: 0.075 },
+    { x: 0.055, y: 0.075, z: 0.075 }
+  ];
+  eyePositions.forEach(p => {
+    const white = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 12), eyeWhiteMat);
+    white.position.set(p.x, p.y, p.z);
+    g.add(white);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), pupilMat);
+    pupil.position.set(p.x, p.y, p.z + 0.028);
+    g.add(pupil);
+  });
+
+  // 腮红
+  [-1, 1].forEach(s => {
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), cheekMat);
+    cheek.position.set(s * 0.085, -0.015, 0.07);
+    cheek.scale.set(1, 0.7, 0.5);
+    g.add(cheek);
+  });
+
+  // 小嘴
+  const mouthMat = new THREE.MeshStandardMaterial({ color: 0x5a3e2b });
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.008, 6, 12, Math.PI), mouthMat);
+  mouth.position.set(0, -0.035, 0.105);
+  mouth.rotation.x = Math.PI;
+  g.add(mouth);
+
+  return g;
+}
+
+// 螺旋分布函数（与原作者思路一致）
+function getSpiralPoint(i, total, baseRadius, topRadius, height, turns) {
+  const t = i / (total - 1);
+  const angle = t * Math.PI * 2 * turns;
+  const r = baseRadius * (1 - t) + topRadius * t;
+  const y = 0.9 + t * height;
+  return new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r);
+}
+
+const FROG_COUNT = 64;
+const frogs = [];
+const frogGroup = new THREE.Group();
+scene.add(frogGroup);
+
+for (let i = 0; i < FROG_COUNT; i++) {
+  const pos = getSpiralPoint(i, FROG_COUNT, 1.15, 0.28, 2.55, 5.5);
+  const frog = createFrog();
+  frog.position.copy(pos);
+  // 让青蛙面朝外
+  frog.lookAt(pos.x * 2, pos.y, pos.z * 2);
+  // 随机缩放和旋转，增加自然感
+  const s = 0.85 + Math.random() * 0.3;
+  frog.scale.setScalar(s);
+  frog.rotation.z = (Math.random() - 0.5) * 0.4;
+  frogs.push({ mesh: frog, baseY: pos.y, phase: Math.random() * Math.PI * 2, speed: 0.6 + Math.random() * 0.8 });
+  frogGroup.add(frog);
+}
+
+// 挂绳（细线连接树体与青蛙，示意）
+const lineMat = new THREE.LineBasicMaterial({ color: 0x88aa77, transparent: true, opacity: 0.25 });
+frogs.forEach(f => {
+  const points = [f.mesh.position.clone(), new THREE.Vector3(0, f.mesh.position.y + 0.15, 0)];
+  const geo = new THREE.BufferGeometry().setFromPoints(points);
+  const line = new THREE.Line(geo, lineMat);
+  scene.add(line);
+});
+
+// ---------- 环境粒子（雪花感） ----------
+const particleCount = 300;
+const particlePos = new Float32Array(particleCount * 3);
+for (let i = 0; i < particleCount; i++) {
+  particlePos[i * 3] = (Math.random() - 0.5) * 14;
+  particlePos[i * 3 + 1] = Math.random() * 8;
+  particlePos[i * 3 + 2] = (Math.random() - 0.5) * 14;
+}
+const particleGeo = new THREE.BufferGeometry();
+particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+const particleMat = new THREE.PointsMaterial({ color: 0xaaccff, size: 0.035, transparent: true, opacity: 0.7, depthWrite: false });
+const particles = new THREE.Points(particleGeo, particleMat);
+scene.add(particles);
+
+// ---------- 动画 ----------
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  // 青蛙轻微上下浮动 + 微摆
+  frogs.forEach(f => {
+    f.mesh.position.y = f.baseY + Math.sin(t * f.speed + f.phase) * 0.025;
+    f.mesh.rotation.z += Math.sin(t * 0.8 + f.phase) * 0.0008;
+  });
+
+  // 星星旋转
+  star.rotation.y = t * 1.2;
+  star.rotation.x = Math.sin(t * 0.7) * 0.3;
+
+  // 粒子缓慢下落
+  const pos = particles.geometry.attributes.position;
+  for (let i = 0; i < particleCount; i++) {
+    let y = pos.getY(i);
+    y -= 0.003;
+    if (y < 0) y = 8;
+    pos.setY(i, y);
+  }
+  pos.needsUpdate = true;
+
+  // 树整体缓慢自转
+  frogGroup.rotation.y = Math.sin(t * 0.15) * 0.15;
+  treeGroup.rotation.y = Math.sin(t * 0.15) * 0.15;
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// ---------- 自适应 ----------
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
